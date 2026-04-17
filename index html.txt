@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Time Conversion Tool</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      --radius: 12px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container { width: 100%; max-width: 480px; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { font-size: 1.85rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+    header p { color: var(--text-muted); font-size: 0.95rem; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+
+    .input-group { margin-bottom: 16px; position: relative; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.9rem; color: var(--text-muted); }
+    input[type="text"], input[type="datetime-local"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: var(--font);
+      background: #fafafa;
+      transition: all 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgb(37 99 235 / 0.15);
+    }
+
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+      list-style: none;
+      z-index: 10;
+      box-shadow: var(--shadow);
+      display: none;
+      margin-top: 4px;
+    }
+    .autocomplete-list.active { display: block; }
+    .autocomplete-list li {
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .autocomplete-list li:last-child { border-bottom: none; }
+    .autocomplete-list li:hover { background: #f8fafc; color: var(--primary); }
+
+    #swapBtn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 auto 16px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    #swapBtn:hover { background: #f8fafc; color: var(--primary); border-color: var(--primary); transform: rotate(180deg); }
+
+    #convertBtn {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #convertBtn:hover { background: var(--primary-hover); }
+    #convertBtn:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .error-msg { color: var(--danger); font-size: 0.85rem; margin-top: 4px; min-height: 20px; text-align: center; }
+
+    .result-container {
+      margin-top: 24px;
+      padding: 20px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: var(--radius);
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .clock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .clock-item { background: white; padding: 12px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / 0.05); }
+    .clock-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .clock-city { font-weight: 700; font-size: 1.1rem; margin-bottom: 2px; }
+    .clock-time { font-size: 1.4rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+    .clock-offset { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+
+    .day-badge {
+      display: block;
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 12px auto 0;
+      width: fit-content;
+    }
+    .day-same { background: #dcfce7; color: #166534; }
+    .day-next { background: #fef9c3; color: #854d0e; }
+    .day-prev { background: #fee2e2; color: #991b1b; }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      margin-top: 14px;
+      padding: 10px;
+      background: white;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .copy-btn:hover { background: #f8fafc; color: var(--text); border-color: var(--primary); }
+
+    .hidden { display: none; }
+
+    @media (max-width: 480px) {
+      .clock-grid { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.5rem; }
+      .card { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🌍 World Time Converter</h1>
+      <p>Instantly convert time between any global cities</p>
+    </header>
+
+    <main class="card">
+      <form id="timeForm">
+        <div class="input-group">
+          <label for="sourceCity">Source City</label>
+          <input type="text" id="sourceCity" placeholder="e.g., Tokyo" autocomplete="off">
+          <ul class="autocomplete-list" id="sourceList"></ul>
+        </div>
+
+        <div class="input-group">
+          <label for="sourceDateTime">Date & Time</label>
+          <input type="datetime-local" id="sourceDateTime" required>
+        </div>
+
+        <button type="button" id="swapBtn">⇄ Swap Cities</button>
+
+        <div class="input-group">
+          <label for="targetCity">Target City</label>
+          <input type="text" id="targetCity" placeholder="e.g., London" autocomplete="off">
+          <ul class="autocomplete-list" id="targetList"></ul>
+        </div>
+
+        <button type="submit" id="convertBtn">Convert Time</button>
+        <div class="error-msg" id="errorMsg"></div>
+      </form>
+
+      <div id="result" class="result-container hidden">
+        <div class="clock-grid">
+          <div class="clock-item">
+            <div class="clock-label">Source</div>
+            <div class="clock-city" id="resSourceCity"></div>
+            <div class="clock-time" id="resSourceTime"></div>
+            <div class="clock-offset" id="resSourceOffset"></div>
+          </div>
+          <div class="clock-item">
+            <div class="clock-label">Target</div>
+            <div class="clock-city" id="resTargetCity"></div>
+            <div class="clock-time" id="resTargetTime"></div>
+            <div class="clock-offset" id="resTargetOffset"></div>
+          </div>
+        </div>
+        <div class="day-badge" id="resDayBadge"></div>
+        <button class="copy-btn" id="copyBtn">📋 Copy Result</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Compact city-to-IANA-timezone mapping (~150 major cities)
+    // Extend this object for full global coverage
+    const CITY_TZ = {
+      "new york": "America/New_York", "los angeles": "America/Los_Angeles", "chicago": "America/Chicago", "houston": "America/Chicago",
+      "phoenix": "America/Phoenix", "denver": "America/Denver", "seattle": "America/Los_Angeles", "miami": "America/New_York",
+      "london": "Europe/London", "paris": "Europe/Paris", "berlin": "Europe/Berlin", "madrid": "Europe/Madrid",
+      "rome": "Europe/Rome", "amsterdam": "Europe/Amsterdam", "zurich": "Europe/Zurich", "dublin": "Europe/Dublin",
+      "moscow": "Europe/Moscow", "istanbul": "Europe/Istanbul", "dubai": "Asia/Dubai", "riyadh": "Asia/Riyadh",
+      "mumbai": "Asia/Kolkata", "delhi": "Asia/Kolkata", "bangkok": "Asia/Bangkok", "jakarta": "Asia/Jakarta",
+      "singapore": "Asia/Singapore", "manila": "Asia/Manila", "hanoi": "Asia/Ho_Chi_Minh", "kuala lumpur": "Asia/Kuala_Lumpur",
+      "tokyo": "Asia/Tokyo", "osaka": "Asia/Tokyo", "seoul": "Asia/Seoul", "beijing": "Asia/Shanghai",
+      "shanghai": "Asia/Shanghai", "hong kong": "Asia/Hong_Kong", "taipei": "Asia/Taipei", "sydney": "Australia/Sydney",
+      "melbourne": "Australia/Melbourne", "auckland": "Pacific/Auckland", "wellington": "Pacific/Auckland", "honolulu": "Pacific/Honolulu",
+      "toronto": "America/Toronto", "vancouver": "America/Vancouver", "montreal": "America/Toronto", "calgary": "America/Edmonton",
+      "mexico city": "America/Mexico_City", "buenos aires": "America/Argentina/Buenos_Aires", "santiago": "America/Santiago",
+      "sao paulo": "America/Sao_Paulo", "rio de janeiro": "America/Sao_Paulo", "lima": "America/Lima", "bogota": "America/Bogota",
+      "cairo": "Africa/Cairo", "lagos": "Africa/Lagos", "nairobi": "Africa/Nairobi", "johannesburg": "Africa/Johannesburg",
+      "cape town": "Africa/Johannesburg", "reykjavik": "Atlantic/Reykjavik", "lisbon": "Europe/Lisbon", "athens": "Europe/Athens",
+      "warsaw": "Europe/Warsaw", "prague": "Europe/Prague", "vienna": "Europe/Vienna", "budapest": "Europe/Budapest",
+      "stockholm": "Europe/Stockholm", "copenhagen": "Europe/Copenhagen", "oslo": "Europe/Oslo", "helsinki": "Europe/Helsinki",
+      "dublin": "Europe/Dublin", "tel aviv": "Asia/Jerusalem", "baghdad": "Asia/Baghdad", "tehran": "Asia/Tehran",
+      "kabul": "Asia/Kabul", "karachi": "Asia/Karachi", "dhaka": "Asia/Dhaka", "colombo": "Asia/Colombo",
+      "yangon": "Asia/Yangon", "phnom penh": "Asia/Phnom_Penh", "vientiane": "Asia/Vientiane", "perth": "Australia/Perth",
+      "brisbane": "Australia/Brisbane", "adelaide": "Australia/Adelaide", "darwin": "Australia/Darwin", "vancouver": "America/Vancouver"
+    };
+
+    const cities = Object.keys(CITY_TZ).sort();
+
+    // DOM Elements
+    const form = document.getElementById('timeForm');
+    const sourceInput = document.getElementById('sourceCity');
+    const targetInput = document.getElementById('targetCity');
+    const dateTimeInput = document.getElementById('sourceDateTime');
+    const swapBtn = document.getElementById('swapBtn');
+    const convertBtn = document.getElementById('convertBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    const resultContainer = document.getElementById('result');
+    const copyBtn = document.getElementById('copyBtn');
+    const sourceList = document.getElementById('sourceList');
+    const targetList = document.getElementById('targetList');
+
+    // Set default datetime to now
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * -1;
+    const local = new Date(now.getTime() + (offset * 60 * 1000));
+    dateTimeInput.value = local.toISOString().slice(0, 16);
+
+    // Autocomplete Logic
+    function setupAutocomplete(input, list) {
+      input.addEventListener('input', (e) => {
+        const val = e.target.value.toLowerCase();
+        list.innerHTML = '';
+        if (!val) return list.classList.remove('active');
+        
+        const matches = cities.filter(c => c.startsWith(val)).slice(0, 8);
+        if (matches.length === 0) return list.classList.remove('active');
+
+        matches.forEach(city => {
+          const li = document.createElement('li');
+          li.textContent = city.replace(/\b\w/g, l => l.toUpperCase());
+          li.addEventListener('click', () => {
+            input.value = li.textContent;
+            list.classList.remove('active');
+          });
+          list.appendChild(li);
+        });
+        list.classList.add('active');
+      });
+
+      input.addEventListener('blur', () => setTimeout(() => list.classList.remove('active'), 150));
+    }
+
+    setupAutocomplete(sourceInput, sourceList);
+    setupAutocomplete(targetInput, targetList);
+
+    // Swap Logic
+    swapBtn.addEventListener('click', () => {
+      const temp = sourceInput.value;
+      sourceInput.value = targetInput.value;
+      targetInput.value = temp;
+    });
+
+    // Timezone Offset Calculation
+    function getOffsetMs(date, tz) {
+      const utcStr = date.toLocaleString('en-US', { timeZone: 'UTC' });
+      const tzStr = date.toLocaleString('en-US', { timeZone: tz });
+      return new Date(tzStr).getTime() - new Date(utcStr).getTime();
+    }
+
+    // Conversion Logic
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      errorMsg.textContent = '';
+      resultContainer.classList.add('hidden');
+
+      const sourceCity = sourceInput.value.trim();
+      const targetCity = targetInput.value.trim();
+      const dtStr = dateTimeInput.value;
+
+      if (!sourceCity || !targetCity || !dtStr) {
+        errorMsg.textContent = 'Please fill in all fields.';
+        return;
+      }
+
+      const sourceTZ = CITY_TZ[sourceCity.toLowerCase()];
+      const targetTZ = CITY_TZ[targetCity.toLowerCase()];
+
+      if (!sourceTZ || !targetTZ) {
+        errorMsg.textContent = `City not recognized: ${!sourceTZ ? sourceCity : targetCity}`;
+        return;
+      }
+
+      try {
+        const [datePart, timePart] = dtStr.split('T');
+        const [y, m, d] = datePart.split('-').map(Number);
+        const [h, min] = timePart.split(':').map(Number);
+
+        // Treat input as local to source timezone
+        const utcBase = new Date(Date.UTC(y, m - 1, d, h, min));
+        const sourceOffsetMs = getOffsetMs(utcBase, sourceTZ);
+        const instant = new Date(utcBase.getTime() - sourceOffsetMs);
+
+        // Formatters
+        const formatOpts = {
+          year: 'numeric', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit', hour12: false
+        };
+
+        const sourceTime = new Intl.DateTimeFormat('en-US', { ...formatOpts, timeZone: sourceTZ }).format(instant);
+        const targetTime = new Intl.DateTimeFormat('en-US', { ...formatOpts, timeZone: targetTZ }).format(instant);
+
+        // Extract ISO dates for day comparison
+        const getDateISO = (tz) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).format(instant);
+        const sDate = getDateISO(sourceTZ);
+        const tDate = getDateISO(targetTZ);
+
+        let dayStatus = 'same';
+        if (tDate > sDate) dayStatus = 'next';
+        else if (tDate < sDate) dayStatus = 'previous';
+
+        // Offsets
+        const formatOffset = (tz) => {
+          const mins = Math.round(getOffsetMs(instant, tz) / (1000 * 60));
+          return `UTC${mins >= 0 ? '+' : ''}${mins}`;
+        };
+
+        // Render Results
+        document.getElementById('resSourceCity').textContent = sourceCity;
+        document.getElementById('resTargetCity').textContent = targetCity;
+        document.getElementById('resSourceTime').textContent = sourceTime;
+        document.getElementById('resTargetTime').textContent = targetTime;
+        document.getElementById('resSourceOffset').textContent = formatOffset(sourceTZ);
+        document.getElementById('resTargetOffset').textContent = formatOffset(targetTZ);
+
+        const dayBadge = document.getElementById('resDayBadge');
+        dayBadge.className = 'day-badge';
+        dayBadge.textContent = `Target is on the ${dayStatus} day`;
+        dayBadge.classList.add(`day-${dayStatus}`);
+
+        resultContainer.classList.remove('hidden');
+      } catch (err) {
+        errorMsg.textContent = 'Invalid date format or timezone error.';
+      }
+    });
+
+    // Copy Logic
+    copyBtn.addEventListener('click', async () => {
+      const sCity = document.getElementById('resSourceCity').textContent;
+      const sTime = document.getElementById('resSourceTime').textContent;
+      const tCity = document.getElementById('resTargetCity').textContent;
+      const tTime = document.getElementById('resTargetTime').textContent;
+      const text = `${sCity}: ${sTime} → ${tCity}: ${tTime}`;
+      
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(() => copyBtn.textContent = '📋 Copy Result', 2000);
+      } catch {
+        copyBtn.textContent = '❌ Copy Failed';
+      }
+    });
+
+    // Close dropdowns on outside click
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.autocomplete-wrapper')) {
+        sourceList.classList.remove('active');
+        targetList.classList.remove('active');
+      }
+    });
+  </script>
+</body>
+</html>
